@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local guide containing sensitive keys/tokens
+inu_courses.md
+.agents/mcp_config.json

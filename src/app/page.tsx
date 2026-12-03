@@ -1,69 +1,197 @@
-import Image from "next/image";
+'use client'
+
+import React, { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import CourseSidebar from '@/components/CourseSidebar'
+import CourseSearchBar, { SearchFilterState } from '@/components/CourseSearchBar'
+import CourseListClient from '@/components/CourseListClient'
+import LoginModal from '@/components/LoginModal'
+import UserProfileMenu from '@/components/UserProfileMenu'
+import CartSheet from '@/components/CartSheet'
+import CheckoutModal from '@/components/CheckoutModal'
+import OrderHistorySheet from '@/components/OrderHistorySheet'
+import { useAuth } from '@/context/AuthContext'
+import { useCart } from '@/context/CartContext'
+import { ShoppingCart, Receipt } from 'lucide-react'
+import Link from 'next/link'
+
+function HomeContent() {
+  const router = useRouter()
+  const { user } = useAuth()
+  const searchParams = useSearchParams()
+  const [selectedCategory, setSelectedCategory] = useState<string>('전체')
+  const [selectedSubCategory, setSelectedSubCategory] = useState<string | null>(null)
+  const [searchFilter, setSearchFilter] = useState<SearchFilterState | null>(null)
+
+  // 모달 및 슬라이드 시트 상태 관리
+  const [isCartSheetOpen, setIsCartSheetOpen] = useState(false)
+  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false)
+  const [isOrderHistoryOpen, setIsOrderHistoryOpen] = useState(false)
+
+  // CartContext 상태
+  const { totalCount, totalCredits, isLoginModalOpen, setIsLoginModalOpen } = useCart()
+
+  // 비로그인 상태로 /cart 또는 /orders 접근 후 리다이렉트되었을 때 로그인 모달 자동 오픈
+  useEffect(() => {
+    if (searchParams.get('login') === 'true' && !user) {
+      setIsLoginModalOpen(true)
+    }
+  }, [searchParams, user, setIsLoginModalOpen])
+
+  const handleSelectCategory = (category: string, subCategory: string | null) => {
+    setSelectedCategory(category)
+    setSelectedSubCategory(subCategory)
+    setSearchFilter(null)
+  }
+
+  const handleSearch = (filters: SearchFilterState) => {
+    setSearchFilter(filters)
+  }
+
+  const handleClearSearch = () => {
+    setSearchFilter(null)
+  }
+
+  // 상단 '주문내역' 클릭 -> 새로운 페이지(/orders)로 이동 (비로그인이면 로그인 모달 오픈)
+  const handleOrderHistoryClick = () => {
+    if (!user) {
+      setIsLoginModalOpen(true)
+    } else {
+      router.push('/orders')
+    }
+  }
+
+  // 상단 '장바구니' 클릭
+  const handleCartClick = () => {
+    if (!user) {
+      setIsLoginModalOpen(true)
+    } else {
+      setIsCartSheetOpen(true)
+    }
+  }
+
+  // 장바구니에서 '결제하기' 클릭 시 -> 결제 다이얼로그 오픈 (장바구니 패널 위에 뜸)
+  const handleOpenCheckout = () => {
+    setIsCheckoutModalOpen(true)
+  }
+
+  // 결제 완료 후 후속 처리
+  const handleSuccessOrder = () => {
+    setIsCartSheetOpen(false)
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F4F4F6] text-zinc-900 flex flex-col md:flex-row">
+      {/* 1. 좌측 사이드바 메뉴 */}
+      <CourseSidebar
+        activeCategory={selectedCategory}
+        activeSubCategory={selectedSubCategory}
+        onSelectMenu={handleSelectCategory}
+      />
+
+      {/* 2. 우측 메인 영역 */}
+      <main className="flex-1 p-4 md:p-8 flex flex-col min-w-0 max-w-7xl mx-auto w-full">
+        {/* 상단 바: 브레드크럼 & [장바구니 배지] + [사용자 프로필/로그인 메뉴] */}
+        <div className="flex items-center justify-between mb-4 px-1">
+          <div className="flex items-center gap-2 text-xs text-zinc-400 font-medium">
+            <span>INU 수강신청</span>
+            <span>/</span>
+            <span className="text-zinc-700 font-semibold">교양과목 장바구니</span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {/* 주문내역 버튼 (장바구니 왼쪽 옆) */}
+            <button
+              type="button"
+              onClick={handleOrderHistoryClick}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-zinc-100 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors shadow-2xs cursor-pointer group"
+              title="수강 신청 주문내역 보기"
+            >
+              <Receipt className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-800 transition-colors" />
+              <span>주문내역</span>
+            </button>
+
+            {/* 장바구니 링크 버튼 */}
+            <button
+              type="button"
+              onClick={handleCartClick}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white hover:bg-zinc-100 border border-zinc-200/90 text-xs font-semibold text-zinc-700 hover:text-zinc-950 transition-colors shadow-2xs cursor-pointer group"
+              title="장바구니 열기"
+            >
+              <div className="relative">
+                <ShoppingCart className="w-3.5 h-3.5 text-zinc-500 group-hover:text-zinc-800 transition-colors" />
+                {totalCount > 0 && (
+                  <span className="absolute -top-2 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-zinc-900 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                    {totalCount}
+                  </span>
+                )}
+              </div>
+              <span className="ml-0.5">장바구니</span>
+              {totalCount > 0 && (
+                <span className="text-[11px] font-medium text-zinc-400">
+                  ({totalCredits}학점)
+                </span>
+              )}
+            </button>
+
+            {/* 사용자 프로필 / 로그인 메뉴 */}
+            <UserProfileMenu
+              onOpenLoginModal={() => setIsLoginModalOpen(true)}
+              onOpenOrderHistory={() => router.push('/orders')}
+            />
+          </div>
+        </div>
+
+        {/* 상단 검색창 */}
+        <CourseSearchBar
+          onSearch={handleSearch}
+          onReset={handleClearSearch}
+        />
+
+        {/* 교과목 목록 영역 */}
+        <CourseListClient
+          selectedCategory={selectedCategory}
+          selectedSubCategory={selectedSubCategory}
+          searchFilter={searchFilter}
+          onSelectCategory={handleSelectCategory}
+          onClearSearch={handleClearSearch}
+        />
+
+        {/* 1. 장바구니 오른쪽 슬라이드 패널 (Sheet) */}
+        <CartSheet
+          isOpen={isCartSheetOpen}
+          onClose={() => setIsCartSheetOpen(false)}
+          onOpenCheckout={handleOpenCheckout}
+        />
+
+        {/* 2. 결제 확인 다이얼로그 (Checkout Modal) */}
+        <CheckoutModal
+          isOpen={isCheckoutModalOpen}
+          onClose={() => setIsCheckoutModalOpen(false)}
+          onSuccessOrder={handleSuccessOrder}
+        />
+
+        {/* 3. 수강 신청 내역 오른쪽 슬라이드 패널 (Order History Sheet) */}
+        <OrderHistorySheet
+          isOpen={isOrderHistoryOpen}
+          onClose={() => setIsOrderHistoryOpen(false)}
+        />
+
+        {/* 4. 로그인 팝업 모달 */}
+        <LoginModal
+          isOpen={isLoginModalOpen}
+          onClose={() => setIsLoginModalOpen(false)}
+        />
+      </main>
+    </div>
+  )
+}
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
+  )
 }
+
