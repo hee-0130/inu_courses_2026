@@ -55,6 +55,9 @@ export async function GET(request: Request) {
       hasMore,
     })
   } catch (err: any) {
+    if (err?.digest === 'HANGING_PROMISE_REJECTION') {
+      throw err
+    }
     if (err?.message === 'UNAUTHORIZED_ADMIN') {
       return NextResponse.json({ error: '관리자 인증이 필요합니다.' }, { status: 401 })
     }

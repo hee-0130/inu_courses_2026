@@ -31,6 +31,9 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ orders: data || [] })
   } catch (err: any) {
+    if (err?.digest === 'HANGING_PROMISE_REJECTION') {
+      throw err
+    }
     if (err?.message === 'UNAUTHORIZED_ADMIN') {
       return NextResponse.json({ error: '인증되지 않았습니다.' }, { status: 401 })
     }
